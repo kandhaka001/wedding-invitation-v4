@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import { Link, Route, Routes, useParams, useSearchParams, Navigate, useNavigate } from "react-router-dom";
 import { supabase, configured, demoWedding, formatDate, type Wedding } from "./lib";
@@ -34,6 +34,7 @@ function Invitation() {
   const [gallery, setGallery] = useState<Gallery[]>([]);
   const [message, setMessage] = useState("");
   const [musicOn, setMusicOn] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -57,6 +58,37 @@ function Invitation() {
 
   const daysLeft = useMemo(() => Math.max(0, Math.ceil((new Date(wedding.wedding_date + "T00:00:00").getTime() - Date.now()) / 86400000)), [wedding.wedding_date]);
   const date = formatDate(wedding.wedding_date);
+
+  async function startInvitation() {
+    setOpened(true);
+    document.getElementById("invitation-content")?.scrollIntoView({ behavior: "smooth" });
+    const audio = audioRef.current;
+    if (!audio) return;
+    try {
+      await audio.play();
+      setMusicOn(true);
+    } catch (error) {
+      console.warn("Musik tidak dapat diputar:", error);
+      setMusicOn(false);
+    }
+  }
+
+  async function toggleMusic() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setMusicOn(true);
+      } catch (error) {
+        console.warn("Musik tidak dapat diputar:", error);
+        setMusicOn(false);
+      }
+    } else {
+      audio.pause();
+      setMusicOn(false);
+    }
+  }
 
   async function submitRSVP(e: React.FormEvent) {
     e.preventDefault();
@@ -84,6 +116,7 @@ function Invitation() {
   }
 
   return <main className="invitation">
+    <audio ref={audioRef} src="/music/wedding-song.mp3" preload="none" loop />
     <section className="hero cinematic-hero">
       <div className="cinematic-backdrop" aria-hidden="true">
         <video className="opening-preview-video" autoPlay muted loop playsInline preload="metadata" aria-hidden="true">
@@ -108,7 +141,7 @@ function Invitation() {
           <strong>{guestName || "Tamu Undangan"}{familyLabel ? ` ${familyLabel}` : ""}</strong>
           <small>Di tempat</small>
         </div>
-        <button className="primary-button hero-cta" onClick={() => { setOpened(true); document.getElementById("invitation-content")?.scrollIntoView({ behavior: "smooth" }); }}>Open invitation <span className="cta-arrow">↗</span></button>\n        <p className="hero-footnote">SCROLL SLOWLY · ENJOY THE MOMENT</p>
+        <button className="primary-button hero-cta" onClick={startInvitation}>Open invitation <span className="cta-arrow">↗</span></button>\n        <p className="hero-footnote">SCROLL SLOWLY · ENJOY THE MOMENT</p>
       </div>
       <div className="hero-flower flower-bottom"><Flower2 /></div>
       <div className="petals">✦　·　✧　·　✦</div>
@@ -185,7 +218,7 @@ function Invitation() {
       </section>
       <footer className="footer"><div className="footer-flower"><Flower2/></div><p>With love,</p><h2>{wedding.groom_name} & {wedding.bride_name}</h2><small>Terima kasih atas doa dan kehadiran Anda.</small></footer>
     </div>
-    <button className="music-toggle" onClick={()=>setMusicOn(!musicOn)} aria-label="Musik">{musicOn ? <Music2/> : <VolumeX/>}</button>
+    <button className="music-toggle" onClick={toggleMusic} aria-label={musicOn ? "Jeda musik" : "Putar musik"} aria-pressed={musicOn} title={musicOn ? "Jeda musik" : "Putar musik"}>{musicOn ? <Music2/> : <VolumeX/>}</button>
   </main>;
 }
 
